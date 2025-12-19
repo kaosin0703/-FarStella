@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>彼方之星FarStella</title>
+    <style>
+        :root { --rahu: #ff3e3e; --ketu: #4a90e2; --star: #00d4ff; --warn: #f1c40f; --relic: #2ecc71; --event: #a55eea; --rage: #ff0000; }
+        body { background: #020208; color: white; font-family: 'Noto Sans TC', sans-serif; margin: 0; overflow: hidden; height: 100vh; user-select: none; transition: background 0.5s; }
+        
+        body.rage-active { background: #1a0000; animation: ragePulse 2s infinite; }
+        @keyframes ragePulse { 0%, 100% { box-shadow: inset 0 0 100px #500; } 50% { box-shadow: inset 0 0 150px #800; } }
+
+        @keyframes screenShake {
+            0% { transform: translate(0,0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-4px, -4px); }
+            20%, 40%, 60%, 80% { transform: translate(4px, 4px); }
+            100% { transform: translate(0,0); }
+        }
+        .shake-active { animation: screenShake 0.4s ease; }
+
+        .float-val { position: fixed; top: 40%; font-size: 5rem; font-weight: 900; pointer-events: none; z-index: 10000; animation: floatUp 0.8s forwards; text-shadow: 0 0 20px #000; }
+        .float-minus { left: 60%; color: #2ecc71; } 
+        .float-plus { left: 40%; color: #ff3e3e; }  
+        
+        @keyframes floatUp { 0% { opacity: 0; transform: translateY(20px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-100px); } }
+
+        .status-msg { position: fixed; top: 25%; left: 50%; transform: translateX(-50%); color: #e0aaff; font-size: 3rem; font-weight: bold; pointer-events: none; z-index: 10001; animation: statusFade 1.2s forwards; text-shadow: 0 0 15px #a55eea; }
+        @keyframes statusFade {
+            0% { opacity: 0; transform: translate(-50%, 20px); }
+            20% { opacity: 1; transform: translate(-50%, 0); }
+            80% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -20px); }
+        }
+
+        #relic-bar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; z-index: 500; }
+        .relic-tag { padding: 4px 16px; border: 1px solid var(--relic); border-radius: 20px; background: rgba(46,204,113,0.15); font-size: 0.9rem; color: var(--relic); font-weight: bold; }
+        .fate-tag { padding: 4px 16px; border: 1px solid var(--event); border-radius: 20px; background: rgba(165,94,234,0.15); font-size: 0.9rem; color: #e0aaff; font-weight: bold; }
+        
+        #combo-track { position: absolute; top: 85px; width: 100%; text-align: center; color: var(--star); font-size: 1.2rem; height: 1.5em; text-shadow: 0 0 10px var(--star); z-index: 50; }
+        
+        .panel { position: absolute; top: 40%; transform: translateY(-50%); background: rgba(0,0,0,0.85); padding: 25px; border-radius: 8px; border: 1px solid #333; z-index: 100; visibility: hidden; }
+        #detail-panel { left: 40px; width: 280px; border-color: var(--star); min-height: 150px; }
+        #detail-panel h3 { margin-top: 0; color: var(--star); border-bottom: 1px solid #444; padding-bottom: 10px; }
+        #intent-panel { right: 40px; width: 300px; border-color: var(--warn); text-align: left; }
+        .intent-section { margin-top: 15px; padding-top: 10px; border-top: 1px solid #444; }
+        .intent-label { color: var(--warn); font-weight: bold; display: block; margin-bottom: 5px; }
+
+        #enemy-center { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; pointer-events: none; visibility: hidden; }
+        .star-core { width: 140px; height: 140px; background: radial-gradient(circle, #fff 0%, var(--star) 40%, transparent 75%); border-radius: 50%; box-shadow: 0 0 60px var(--star); animation: pulse 2.5s infinite; margin: 0 auto 20px; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        .dist-val { font-size: 8rem; font-weight: bold; text-shadow: 0 0 40px var(--star); line-height: 1; margin: 10px 0; }
+
+        #hand-area { position: fixed; bottom: 40px; width: 100%; display: flex; justify-content: center; gap: 15px; visibility: hidden; }
+        .card { width: 150px; height: 220px; border: 2px solid; border-radius: 10px; background: #0a0a0a; cursor: pointer; transition: 0.2s; position: relative; }
+        .card:hover { transform: translateY(-30px); border-color: white; }
+        .card.rahu { border-color: var(--rahu); }
+        .card.ketu { border-color: var(--ketu); }
+        .card-name { text-align: center; margin-top: 70px; font-size: 1.5rem; font-weight: bold; letter-spacing: 2px; }
+        .card-brief { position: absolute; bottom: 20px; width: 100%; text-align: center; font-size: 0.8rem; color: #aaa; padding: 0 5px; }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #020208; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #map-overlay { display: none; }
+        #win-overlay { display: none; z-index: 3000; background: rgba(0,0,0,0.9); }
+        
+        #event-overlay { display: none; z-index: 5000; }
+        .event-box { max-width: 600px; padding: 40px; border: 2px solid var(--event); background: #0a0a0a; border-radius: 15px; text-align: center; }
+
+        .node-container { display: flex; gap: 40px; margin-top: 50px; }
+        .node { width: 120px; height: 120px; border: 2px solid var(--star); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.3s; font-size: 2.5rem; position: relative; }
+        .node:hover { transform: scale(1.1); box-shadow: 0 0 20px var(--star); }
+        .node.rage-node { border-color: var(--rage); color: var(--rage); box-shadow: 0 0 15px var(--rage); }
+        .node-label { font-size: 0.9rem; color: inherit; margin-top: 5px; text-align: center; font-weight: bold; }
+
+        #end-turn-btn { position: fixed; right: 40px; bottom: 40px; padding: 20px 60px; background: #b03a2e; color: white; border-radius: 10px; cursor: pointer; font-size: 1.4rem; font-weight: bold; border: none; visibility: hidden; }
+        #action-msg { position: fixed; top: 35%; width: 100%; text-align: center; font-size: 4rem; color: var(--warn); display: none; z-index: 1000; font-weight: bold; text-shadow: 0 0 20px #000; }
+        
+        .buff-card { width: 220px; height: 300px; border: 2px solid var(--star); border-radius: 15px; cursor: pointer; padding: 20px; text-align: center; background: #000; transition: 0.3s; }
+        .buff-card:hover { transform: scale(1.05); border-color: white; }
+    </style>
+</head>
+<body>
+
+<audio id="bgm" loop><source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg"></audio>
+
+<div id="narrative-overlay" class="overlay">
+    <h1 style="color:var(--star); font-size:3rem; letter-spacing:10px;">彼方之星FarStella</h1>
+    <button onclick="initAudio()" style="background:none; border:2px solid var(--star); color:var(--star); padding:15px 50px; cursor:pointer; margin-top:40px; font-size:1.3rem;">啟動星航</button>
+</div>
+
+<div id="map-overlay" class="overlay">
+    <h1 id="map-title" style="color:var(--star); letter-spacing:10px;">請選擇一條星軌以進行星航</h1>
+    <p id="map-hint" style="color:#666;"></p>
+    <div class="node-container" id="map-nodes"></div>
+</div>
+
+<div id="event-overlay" class="overlay">
+    <div class="event-box">
+        <h1 id="event-title"></h1>
+        <p id="event-desc" style="font-size:1.2rem; line-height:1.6; margin: 20px 0;"></p>
+        <button onclick="closeEvent()" style="padding:10px 40px; cursor:pointer;">接受命運</button>
+    </div>
+</div>
+
+<div id="win-overlay" class="overlay">
+    <h1 style="color: var(--star); font-size: 3rem;">獲得星遺物</h1>
+    <div style="display:flex; gap:20px; margin-top:40px;">
+        <div class="buff-card" onclick="addRelic('咽影')"><h2>咽影</h2><p>你在每次使用羅喉卡時，能夠額外將縮短距離 1 點</p></div>
+        <div class="buff-card" onclick="addRelic('噬日')"><h2>噬日</h2><p>你抹殺了烈日，引力暴增使你追尋的目標需要額外花1回合才能逃離 +1</p></div>
+        <div class="buff-card" onclick="addRelic('焚天')"><h2>焚天</h2><p>你在每回合都能額外多使用1次計都卡，而非原來的1回合僅能使用1次</p></div>
+    </div>
+</div>
+
+<div id="relic-bar"></div>
+<div id="combo-track"></div>
+<div id="action-msg"></div>
+
+<div id="detail-panel" class="panel">
+    <h3 id="ins-name">星軌數據</h3>
+    <p id="ins-desc" style="line-height:1.6;">懸停於卡片以解析星軌資訊...</p>
+</div>
+
+<div id="intent-panel" class="panel">
+    <h3>星域預兆</h3>
+    <div id="int-title" style="font-size:2.5rem; color:var(--warn); font-weight:bold;">---</div>
+    <div class="intent-section"><span class="intent-label">● 被預兆時：</span><div id="int-pre">---</div></div>
+    <div class="intent-section"><span class="intent-label">● 下回合行動：</span><div id="int-act">---</div></div>
+</div>
+
+<div id="enemy-center">
+    <div class="star-core"></div>
+    <div id="dist-ui" class="dist-val">10</div>
+    <div style="color:#ff3e3e; font-weight:bold;">距離遠離倒數：<span id="turn-ui">2</span></div>
+</div>
+
+<div id="hand-area"></div>
+<button id="end-turn-btn" onclick="handleEndTurn()">結束回合</button>
+
+<script>
+let audioCtx;
+let starMapCount = 0; 
+let nonCombatCount = 0;
+let nextCombatExtraDist = 0;
+let hornActive = false;
+let relicHistory = [];
+let fateGlobalPenalty = 0;
+
+let state = {
+    dist: 10, turns: 2, round: 1, hand: [], combo: [],
+    relicStacks: { '咽影': 0, '噬日': 0, '焚天': 0 },
+    rahuCountInTurn: 0, hasKetuCount: 0, cardsPlayedThisTurn: 0,
+    sunBoosted: false, moonBoosted: false, nextPenalty: 0, 
+    lastPlayedType: null, nextSkill: null, rahuFirstInTurn: true,
+    upgradedRahu: 0, upgradedKetu: 0 
+};
+
+function playSFX(freq, type='sine', dur=0.3) {
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        document.getElementById('bgm').play().catch(() => {});
+        document.getElementById('narrative-overlay').style.display = 'none';
+        showStarMap();
+    }
+}
+
+function showStatusMsg(text) {
+    const msg = document.createElement('div');
+    msg.className = 'status-msg';
+    msg.innerText = text;
+    document.body.appendChild(msg);
+    setTimeout(() => msg.remove(), 1200);
+}
+
+function updateDistValue(val) {
+    if(val === 0) return;
+    state.dist = Math.max(0, state.dist + val);
+    const float = document.createElement('div');
+    float.className = `float-val ${val < 0 ? 'float-minus' : 'float-plus'}`;
+    float.innerText = (val > 0 ? "+" : "") + val;
+    document.body.appendChild(float);
+    setTimeout(() => float.remove(), 800);
+    updateUI();
+    if(state.dist <= 0) triggerWin();
+}
+
+const SKILLS = [
+    { name: '消除', preDesc: '你本回合將羅喉卡片首次打出時會抽 1 張牌', actDesc: '距離增加 5 點', action: s => updateDistValue(5) },
+    { name: '分解', preDesc: '你本回合最多只能打出 3 張卡片', actDesc: '距離縮短 5 點', action: s => updateDistValue(-5) },
+    { name: '閃現', preDesc: '你本回合能縮短距離的卡片效果變為 2 倍', actDesc: '目標遠離倒數-1', action: s => s.turns-- }
+];
+
+// --- 核心動態顯示邏輯 ---
+function getDynamicValue(base, type) {
+    let val = base;
+    // 1. 天星變相加成 (羅喉/計都)
+    if(type === '羅喉') val += state.upgradedRahu;
+    if(type === '計都') val += state.upgradedKetu * (base === 4 ? 4 : 2); // 崇光base4, 龍尾base2
+    // 2. 遺物咽影加成
+    if(type === '羅喉') val += state.relicStacks['咽影'];
+    // 3. 閃現加成
+    if(state.nextSkill && state.nextSkill.name === '閃現') val *= 2;
+    return val;
+}
+
+function getDynamicDesc(card) {
+    let d = card.full;
+    if(card.name === '召星') d = `距離縮短 ${getDynamicValue(1, '羅喉')} 點。抽 1 張計都卡片。`;
+    if(card.name === '日蝕') d = `距離縮短 ${getDynamicValue(2, '羅喉')} 點。觸發【星月錯輝】時縮短 ${getDynamicValue(5, '羅喉')} 點。`;
+    if(card.name === '月蝕') d = `距離縮短 ${getDynamicValue(2, '羅喉')} 點。觸發【星月錯輝】時縮短 ${getDynamicValue(5, '羅喉')} 點。`;
+    if(card.name === '星湧') d = `距離縮短 ${getDynamicValue(1, '羅喉')} 點。抽 1 張牌。`;
+    if(card.name === '穿光') d = `距離縮短 ${getDynamicValue(5, '羅喉')} 點。下回合距離增加 7 點。`;
+    if(card.name === '龍尾') d = `距離縮短 ${getDynamicValue(2, '計都')} 點。本回合每打出一張羅喉，額外縮短 ${getDynamicValue(1, '羅喉')} 點。`;
+    if(card.name === '崇光') d = `距離縮短 ${getDynamicValue(4, '計都')} 點。`;
+    return d;
+}
+
+const RAHU_DEFS = [
+    { name: '召星', brief: '縮距 / 抽計都', full: '', effect: s => { shrink(1 + s.upgradedRahu); draw(0, 1); } },
+    { name: '日蝕', brief: '強化下一個月蝕', full: '', effect: s => { 
+        let isCombo = s.sunBoosted;
+        if(isCombo) showStatusMsg("【星月錯輝】");
+        let v = isCombo ? (5 + s.upgradedRahu) : 2; s.sunBoosted = false; shrink(v); s.moonBoosted = true; 
+    } },
+    { name: '月蝕', brief: '強化下一個日蝕', full: '', effect: s => { 
+        let isCombo = s.moonBoosted;
+        if(isCombo) showStatusMsg("【星月錯輝】");
+        let v = isCombo ? (5 + s.upgradedRahu) : 2; s.moonBoosted = false; shrink(v); s.sunBoosted = true; 
+    } },
+    { name: '星湧', brief: '縮距 / 抽牌', full: '', effect: s => { shrink(1 + s.upgradedRahu); draw(1, 0); } },
+    { name: '穿光', brief: '強力縮距 / 懲罰', full: '', effect: s => { shrink(5 + s.upgradedRahu); s.nextPenalty += 7; } }
+];
+
+const KETU_DEFS = [
+    { name: '龍尾', brief: '羅喉連鎖', full: '', effect: s => shrink((2 + s.upgradedKetu * 2) + s.rahuCountInTurn) },
+    { name: '崇光', brief: '高效縮距', full: '', effect: s => shrink(4 + s.upgradedKetu * 4) }
+];
+
+function triggerFate() {
+    const dice = Math.random();
+    if (dice < 0.4) {
+        state.upgradedRahu += 1;
+        triggerEvent('【天星變相：羅喉】', `星位導向羅喉。你牌組中的羅喉卡片效果獲得了第 ${state.upgradedRahu} 層升級。`);
+    } else if (dice < 0.8) {
+        state.upgradedKetu += 1;
+        triggerEvent('【天星變相：計都】', `星位導向計都。你牌組中的計都卡片縮距效果獲得了第 ${state.upgradedKetu} 層增幅。`);
+    } else {
+        let removed = "無";
+        state.upgradedRahu = 0;
+        state.upgradedKetu = 0;
+        if (relicHistory.length > 0) {
+            let r = relicHistory.pop();
+            state.relicStacks[r] = Math.max(0, state.relicStacks[r] - 1);
+            removed = r;
+        }
+        fateGlobalPenalty += 5;
+        triggerEvent('【天星變相：災厄】', `星位崩塌！重置所有天星升級。移除你的1個星遺物：[${removed}]。未來起始距離額外 +5。`);
+    }
+}
+
+function showStarMap() {
+    starMapCount++;
+    const container = document.getElementById('map-nodes');
+    const title = document.getElementById('map-title');
+    container.innerHTML = '';
+    document.getElementById('map-overlay').style.display = 'flex';
+    document.getElementById('map-hint').innerText = `星辰引力：起始距離 +${(starMapCount-1)*5 + nextCombatExtraDist + fateGlobalPenalty}`;
+
+    if (nonCombatCount >= 3) {
+        title.innerText = "星辰之怒：你似乎忘了自己該幹些什麼，但命運總會將你強行拉回正軌。";
+        title.style.color = "var(--rage)";
+        const rages = [
+            { n: '【星辰的吼炎】', i: '🔥', d: '重置所有天星升級，並燒毀你上兩個獲得的星遺物。', a: () => { 
+                state.upgradedRahu = 0;
+                state.upgradedKetu = 0;
+                for(let i=0; i<2; i++) {
+                    let r = relicHistory.pop();
+                    if(r) state.relicStacks[r] = Math.max(0, state.relicStacks[r]-1);
+                }
+                triggerEvent('吼炎', '星火燒盡了你的升級與遺物庫。');
+            }},
+            { n: '【星辰的烈角】', i: '⛓', d: '此後若發生星月錯輝，你將直接敗北。', a: () => { 
+                if(hornActive) { alert("你試圖再次利用烈角逃避命運，星辰感到了厭煩。"); location.reload(); return; }
+                hornActive = true; 
+                triggerEvent('烈角', '此後若發生星月錯輝，你將直接敗北。'); 
+            }},
+            { n: '【星辰的刺毒】', i: '🦂', d: '你在下次進行追尋時，與目標的起始距離上升 100。', a: () => { nextCombatExtraDist += 100; triggerEvent('刺毒', '你在下次進行追尋時，與目標的起始距離上升 100。'); }}
+        ];
+        rages.forEach(r => {
+            const node = createNode(r.i, r.n, 'node rage-node', () => { playSFX(150, 'sawtooth', 0.6); nonCombatCount=0; r.a(); });
+            node.onmouseover = () => { document.getElementById('ins-name').innerText = r.n; document.getElementById('ins-desc').innerText = r.d; };
+            container.appendChild(node);
+        });
+    } else {
+        title.innerText = "請選擇星軌路徑"; title.style.color = "var(--star)";
+        const pool = [
+            { icon: '⚔️', label: '追尋', action: () => { nonCombatCount=0; startBattle(); } },
+            { icon: '💎', label: '星辰獎勵', action: () => { nonCombatCount++; document.getElementById('win-overlay').style.display='flex'; } },
+            { icon: '❓', label: '天星變相', action: () => { nonCombatCount++; triggerFate(); } }
+        ];
+        for(let i=0; i<3; i++) {
+            const ev = pool[Math.floor(Math.random() * pool.length)];
+            container.appendChild(createNode(ev.icon, ev.label, 'node', ev.action));
+        }
+    }
+}
+
+function createNode(icon, label, className, onClick) {
+    const div = document.createElement('div'); div.className = className;
+    div.innerHTML = `${icon}<div class="node-label">${label}</div>`;
+    div.onclick = onClick; return div;
+}
+
+function triggerEvent(t, d) {
+    document.getElementById('event-title').innerText = t;
+    document.getElementById('event-desc').innerText = d;
+    document.getElementById('event-overlay').style.display = 'flex';
+}
+
+function closeEvent() {
+    document.getElementById('event-overlay').style.display = 'none';
+    showStarMap();
+}
+
+function startBattle() {
+    document.getElementById('map-overlay').style.display = 'none';
+    document.getElementById('enemy-center').style.visibility = 'visible';
+    document.querySelectorAll('.panel, #hand-area, #end-turn-btn').forEach(el => el.style.visibility = 'visible');
+    state.dist = 10 + (state.round * 5) + nextCombatExtraDist + fateGlobalPenalty;
+    nextCombatExtraDist = 0;
+    state.turns = 2 + state.relicStacks['噬日'];
+    state.hand = []; state.combo = []; state.cardsPlayedThisTurn = 0; state.hasKetuCount = 0; state.rahuCountInTurn = 0;
+    state.nextSkill = SKILLS[Math.floor(Math.random()*SKILLS.length)];
+    draw(3, 1); updateUI();
+}
+
+function shrink(v) {
+    let base = v;
+    if(state.lastPlayedType === '羅喉') base += state.relicStacks['咽影'];
+    if(state.nextSkill && state.nextSkill.name === '閃現') base *= 2;
+    updateDistValue(-base);
+}
+
+function draw(r, k) {
+    for(let i=0; i<r; i++) if(state.hand.length < 6) state.hand.push({...RAHU_DEFS[Math.floor(Math.random()*RAHU_DEFS.length)], type:'羅喉'});
+    for(let i=0; i<k; i++) if(state.hand.length < 6) state.hand.push({...KETU_DEFS[Math.floor(Math.random()*KETU_DEFS.length)], type:'計都'});
+    renderHand();
+}
+
+function renderHand() {
+    const area = document.getElementById('hand-area'); area.innerHTML = '';
+    state.hand.forEach((c, i) => {
+        const div = document.createElement('div');
+        div.className = `card ${c.type==='羅喉'?'rahu':'ketu'}`;
+        div.innerHTML = `<div class="card-name">${c.name}</div><div class="card-brief">${c.brief}</div>`;
+        div.onmouseover = () => {
+            document.getElementById('ins-name').innerText = c.name + " (" + c.type + ")";
+            document.getElementById('ins-desc').innerText = getDynamicDesc(c);
+        };
+        div.onclick = () => {
+            if(state.nextSkill.name === '分解' && state.cardsPlayedThisTurn >= 3) return;
+            if(c.type === '計都' && state.hasKetuCount >= (1 + state.relicStacks['焚天'])) return;
+            playSFX(c.type==='羅喉'?880:220, 'sine');
+            if(c.type === '羅喉' && state.rahuFirstInTurn && state.nextSkill.name === '消除') { draw(1, 0); state.rahuFirstInTurn = false; }
+            state.lastPlayedType = c.type; state.cardsPlayedThisTurn++;
+            if(c.type === '羅喉') state.rahuCountInTurn++;
+            if(c.type === '計都') state.hasKetuCount++;
+            c.effect(state); state.combo.push({n: c.name, t: c.type});
+            document.getElementById('combo-track').innerText = state.combo.map(x=>x.n).join(' → ');
+            state.hand.splice(i, 1); renderHand(); updateUI();
+        };
+        area.appendChild(div);
+    });
+}
+
+function updateUI() {
+    document.getElementById('dist-ui').innerText = state.dist;
+    document.getElementById('turn-ui').innerText = state.turns;
+    document.getElementById('int-title').innerText = state.nextSkill.name;
+    document.getElementById('int-pre').innerText = state.nextSkill.preDesc;
+    document.getElementById('int-act').innerText = state.nextSkill.actDesc;
+    
+    // 渲染上方資訊攔：遺物 + 天星等級
+    let barHtml = Object.entries(state.relicStacks).filter(e => e[1] > 0).map(e => `<div class="relic-tag">${e[0]} x${e[1]}</div>`).join('');
+    if(state.upgradedRahu > 0) barHtml += `<div class="fate-tag">羅喉等級 Lv.${state.upgradedRahu}</div>`;
+    if(state.upgradedKetu > 0) barHtml += `<div class="fate-tag">計都等級 Lv.${state.upgradedKetu}</div>`;
+    document.getElementById('relic-bar').innerHTML = barHtml;
+}
+
+async function handleEndTurn() {
+    if(hornActive && state.combo.length > 0) {
+        if(state.combo[0].t !== '羅喉' || state.combo[state.combo.length-1].t !== '計都') {
+            alert("【星辰烈角】你導致了星月錯輝，而星辰不會憐憫你"); location.reload(); return;
+        }
+    }
+    const msg = document.getElementById('action-msg');
+    msg.style.display = 'block'; msg.innerText = `星域行動：${state.nextSkill.name}`;
+    updateDistValue(state.nextPenalty); state.nextPenalty = 0;
+    state.nextSkill.action(state); state.turns--;
+    await new Promise(r => setTimeout(r, 800));
+    msg.style.display = 'none';
+    if(state.turns <= 0 && state.dist > 0) { alert("目標遠離，你沒能成功追尋。"); location.reload(); return; }
+    state.cardsPlayedThisTurn = 0; state.rahuCountInTurn = 0; state.hasKetuCount = 0; state.combo = []; state.rahuFirstInTurn = true;
+    document.getElementById('combo-track').innerText = "";
+    state.nextSkill = SKILLS[Math.floor(Math.random()*SKILLS.length)];
+    draw(2, 1); updateUI();
+}
+
+function triggerWin() {
+    document.getElementById('win-overlay').style.display = 'flex';
+    document.querySelectorAll('.panel, #hand-area, #end-turn-btn, #enemy-center').forEach(el => el.style.visibility = 'hidden');
+}
+
+function addRelic(type) {
+    state.relicStacks[type]++;
+    relicHistory.push(type);
+    state.round++;
+    document.getElementById('win-overlay').style.display = 'none';
+    showStarMap();
+}
+</script>
+</body>
+</html>
